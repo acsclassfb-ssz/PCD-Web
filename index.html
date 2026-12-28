@@ -214,7 +214,7 @@ h1{font-size:clamp(56px,10vw,116px)}
 <h2 id="videos" data-t="videos"></h2><div class="grid" id="vids"></div>
 <h2 id="shots" data-t="shots"></h2><div class="grid" id="imgs"></div>
 </main>
-<footer class="wrap"><p data-t="note"></p><p><a href="#admin">অ্যাডমিন</a></p></footer>
+<footer class="wrap"><p>নিরাপত্তার জন্য ভিজিটের সময়, আনুমানিক এলাকা ও ডিভাইসের ধরন সংরক্ষণ করা হয়।</p><p data-t="note"></p><p><a href="#admin">অ্যাডমিন</a></p></footer>
 
 <script>
 /* ===== শুধু এই অংশ বদলাবেন ===== */
@@ -323,7 +323,8 @@ function panel(msg=""){
  <h4>স্ক্রিনশটের লিংক</h4><textarea id="sh">${esc(SHOTS.join("\n"))}</textarea>
  ${Object.keys(SOCIAL).map(k=>inp("s_"+k,k+" লিংক",SOCIAL[k])).join("")}
  <h4>ব্যাকগ্রাউন্ড গানের YouTube লিংক</h4>${inp("mu","YouTube লিংক",MUSIC)}
- <button class="btn main" data-s>বাকি সব সেভ করুন</button>`;
+ <button class="btn main" data-s>বাকি সব সেভ করুন</button>
+ <h4>ভিজিটর</h4><button class="btn" data-v>ভিজিটর দেখুন</button><div id="vis" style="overflow-x:auto"></div>`;
 }
 A.onsubmit=async e=>{
  e.preventDefault();
@@ -333,6 +334,7 @@ A.onsubmit=async e=>{
 };
 A.onclick=e=>{
  const d=e.target.dataset;
+ if("v" in d){showVisits();return}
  if("g" in d){
   if(!G){panel("একটু পরে আবার চাপুন।");return}
   G.signInWithPopup(auth,new G.GoogleAuthProvider()).catch(e=>panel("সাইন ইন হয়নি। এরর কোড: "+esc(e.code||e.message)));
@@ -406,6 +408,33 @@ const probe=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(src);i.onerr
  own=(await Promise.all([1,2,3,4,5,6].map(k=>probe(k+".png")))).filter(Boolean);
  apply(data()); await load(); route();
 })();
+</script>
+<script>
+async function logVisit(){
+ try{
+  if(!LIVE||sessionStorage.getItem("pv")||/bot|crawl|spider|headless/i.test(navigator.userAgent))return;
+  let id=localStorage.getItem("vid");
+  if(!id){id=Math.random().toString(36).slice(2,10);localStorage.setItem("vid",id)}
+  let g={};try{g=await(await fetch("https://get.geojs.io/v1/ip/geo.json")).json()}catch(e){}
+  const u=navigator.userAgent;
+  const v={t:{".sv":"timestamp"},co:g.country||"অজানা",rg:g.region||"",ci:g.city||"",vid:id,
+   dev:/ipad|tablet/i.test(u)?"ট্যাব":/mobi|android|iphone/i.test(u)?"ফোন":"কম্পিউটার",
+   br:/Edg/.test(u)?"Edge":/OPR/.test(u)?"Opera":/Firefox/.test(u)?"Firefox":/Chrome|CriOS/.test(u)?"Chrome":/Safari/.test(u)?"Safari":"অন্য"};
+  const r=await fetch(FB.db+"/visits.json",{method:"POST",body:JSON.stringify(v)});
+  if(r.ok)sessionStorage.setItem("pv","1");
+ }catch(e){}
+}
+async function showVisits(){
+ const box=$("vis");box.textContent="আনা হচ্ছে...";
+ try{
+  const r=await fetch(FB.db+'/visits.json?orderBy="$key"&limitToLast=500&auth='+await auth.currentUser.getIdToken());
+  const d=await r.json();if(!r.ok)throw new Error(d.error);
+  const L=Object.values(d||{}).reverse();
+  const count=k=>Object.entries(L.reduce((n,v)=>(n[v[k]||"অজানা"]=(n[v[k]||"অজানা"]||0)+1,n),{})).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([a,b])=>esc(a)+": "+b).join(", ");
+  box.innerHTML=`<p>সর্বশেষ ${L.length}টি ভিজিট, আলাদা ভিজিটর ${new Set(L.map(v=>v.vid)).size} জন</p><p>দেশ: ${count("co")}</p><p>শহর: ${count("ci")}</p><p>ডিভাইস: ${count("dev")}</p>`+L.slice(0,100).map(v=>`<div class="item"><span>${esc(new Date(v.t).toLocaleString("bn-BD"))} | ${esc([v.ci,v.rg,v.co].filter(Boolean).join(", "))} | ${esc(v.dev||"")}, ${esc(v.br||"")}</span></div>`).join("");
+ }catch(x){box.textContent="দেখা যাচ্ছে না: "+x.message}
+}
+logVisit();
 </script>
 </body>
 </html>
