@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function(){const m=document.querySelector('meta[name=viewport]');
+function fit(){const phone=Math.min(screen.width,screen.height)<600&&matchMedia("(orientation:portrait)").matches;
+m.content=phone?"width=412":"width=device-width, initial-scale=1"}
+fit();matchMedia("(orientation:portrait)").addEventListener("change",fit)})();
+</script>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <title>PC-D Gamer — গেম মড ও ফাইল</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -170,6 +177,11 @@ nav>a,nav>a:not(.btn),#lang{padding:6px 7px;font-size:13px;text-align:center;whi
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 body:has(#wel:not(.bye)) :is(#mp::before,#mp::after,#mp img){animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#wel,#wel div{animation:none}}
+@media(min-width:1100px){
+header{min-height:max(600px,min(56.25vw,calc(100vh - 68px)))}
+#art div.on{transform:scale(1.1)}
+}
+@media(min-width:1100px) and (prefers-reduced-motion:reduce){#art div.on{transform:none}}
 </style>
 </head>
 <body>
