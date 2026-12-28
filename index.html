@@ -189,6 +189,17 @@ header{min-height:max(600px,min(51.14vw,calc(90.91vh - 68px)))}
 dialog{max-height:83.6dvh}
 h1{font-size:clamp(56px,10vw,116px)}
 }
+#imgs{position:relative;max-width:640px;margin:0 auto}
+#imgs .box{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--panel);cursor:pointer}
+#imgs .box div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--panel);transform:translateY(100%);visibility:hidden}
+#imgs .box div.on{transform:none;visibility:visible;z-index:2;transition:transform .8s ease}
+#imgs .box div.out{transform:translateY(35%) scale(.82);opacity:0;visibility:visible;z-index:1;transition:transform .8s ease,opacity .8s}
+#imgs img{width:100%;height:100%;object-fit:contain}
+#imgs>p{padding:28px;border:1px dashed var(--line);border-radius:14px;color:var(--muted)}
+#legal details{margin:8px 0}#legal summary{cursor:pointer;font-weight:700}
+#toast{position:fixed;inset:80px auto auto 50%;translate:-50% 0;margin:0;padding:10px 20px;border:1px solid var(--aqua);border-radius:999px;background:var(--panel);color:#fff;box-shadow:0 0 16px #29e0ff77;max-width:90vw}
+#toast.bad{border-color:#ff5c6c}
+@media(prefers-reduced-motion:reduce){#imgs .box div{transition:none!important}}
 </style>
 </head>
 <body>
@@ -212,10 +223,17 @@ h1{font-size:clamp(56px,10vw,116px)}
 <div class="tabs" id="tabs"></div>
 <div id="list"></div>
 <h2 id="videos" data-t="videos"></h2><div class="grid" id="vids"></div>
-<h2 id="shots" data-t="shots"></h2><div class="grid" id="imgs"></div>
+<h2 id="shots" data-t="shots"></h2><div id="imgs"></div>
 </main>
-<footer class="wrap"><p>নিরাপত্তার জন্য ভিজিটের সময়, আনুমানিক এলাকা ও ডিভাইসের ধরন সংরক্ষণ করা হয়।</p><p data-t="note"></p><p><a href="#admin">অ্যাডমিন</a></p></footer>
+<footer class="wrap"><div id="legal"></div><p data-t="note"></p><p><a href="#admin">অ্যাডমিন</a></p></footer>
 
+<div id="toast" popover="manual" role="status"></div>
+<script>
+let toastT;
+function toast(m,bad){const t=$("toast");t.textContent=m;t.className=bad?"bad":"";
+ if(t.showPopover){try{t.hidePopover()}catch(e){}t.showPopover()}
+ clearTimeout(toastT);toastT=setTimeout(()=>{try{t.hidePopover()}catch(e){}},3000)}
+</script>
 <script>
 /* ===== শুধু এই অংশ বদলাবেন ===== */
 // নতুন ফাইল: এক লাইন কপি করে বদলান। নতুন গেমের নাম দিলে ট্যাব নিজে তৈরি হবে।
@@ -251,6 +269,27 @@ function list(){
  const found=FILES.filter(f=>(!game||f.game===game)&&f.name.toLowerCase().includes(q));
  $("list").innerHTML=found.map(f=>`<article class="card"><em>${esc(f.game)}</em><b>${esc(f.name)}</b><small>v${esc(f.ver)} | ${esc(f.size)}</small>${f.url?`<a class="btn main" href="${esc(direct(f.url))}" target="_blank" rel="noopener">${t.get}</a>`:`<span class="btn">${t.soon}</span>`}</article>`).join("")||`<p>${t.none}</p>`;
 }
+const shotRow=v=>`<div class="item"><input class="sh" placeholder="ছবির Google Drive লিংক" value="${esc(v)}"><button data-r>সরান</button></div>`;
+const shotUrl=u=>{const m=u.match(/drive\.google\.com\/.*?(?:\/d\/|[?&]id=)([\w-]+)/);return m?"https://drive.google.com/thumbnail?id="+m[1]+"&sz=w1600":u};
+let slideT;
+function slides(empty){
+ const root=$("imgs");clearInterval(slideT);
+ if(!SHOTS.length){root.innerHTML=`<p>${empty}</p>`;return}
+ root.innerHTML=`<div class="box">${SHOTS.map((u,i)=>`<div class="${i?"":"on"}"><img src="${esc(shotUrl(u))}" alt="screenshot ${i+1}" referrerpolicy="no-referrer"></div>`).join("")}</div>`;
+ const box=root.firstChild,all=[...box.children];let n=0;
+ const next=()=>{if(all.length<2)return;all.forEach(x=>x.classList.remove("out"));all[n].classList.replace("on","out");n=(n+1)%all.length;all[n].classList.add("on")};
+ const play=()=>{clearInterval(slideT);slideT=setInterval(next,4000)};
+ box.onclick=()=>{next();play()};play();
+}
+function legal(){
+ const bn=lang==="bn";
+ const P=bn?["প্রাইভেসি পলিসি",["সাইট উন্নত ও নিরাপদ রাখতে ভিজিটের সময়, আনুমানিক এলাকা, ডিভাইস ও ব্রাউজারের ধরন এবং একটি এলোমেলো আইডি সংরক্ষণ করা হয়।","আপনার নাম, ফোন নম্বর বা পাসওয়ার্ড চাওয়া হয় না।","সাইটে Firebase, GeoJS, YouTube ও Google Drive ব্যবহার হয়। এদের নিজস্ব নীতি প্রযোজ্য।"]]
+  :["Privacy Policy",["To improve and protect the site, we store the visit time, approximate area, device and browser type, and a random ID.","We do not ask for your name, phone number or password.","The site uses Firebase, GeoJS, YouTube and Google Drive, which have their own policies."]];
+ const G2=bn?["ব্যবহারের নির্দেশিকা",["মড ব্যবহারের আগে গেমের সেভ ফাইল ব্যাকআপ রাখুন।","অনলাইন মোডে মড ব্যবহার করবেন না, অ্যাকাউন্ট ব্যান হতে পারে।","ডাউনলোড করা ফাইল অ্যান্টিভাইরাস দিয়ে স্ক্যান করুন।","ফাইল নিজ দায়িত্বে ব্যবহার করুন।"]]
+  :["Guidelines",["Back up your save files before using mods.","Do not use mods online; your account can be banned.","Scan downloaded files with an antivirus.","Use files at your own risk."]];
+ const box=([h,l])=>`<details><summary>${h}</summary><ul>${l.map(x=>`<li>${x}</li>`).join("")}</ul></details>`;
+ $("legal").innerHTML=box(G2)+box(P)+`<p>${bn?"ভার্সন":"Version"} 3.0.1.2</p>`;
+}
 function draw(){
  const t=T[lang];
  document.documentElement.lang=lang;
@@ -259,7 +298,7 @@ function draw(){
  $("q").placeholder=t.search; $("q").setAttribute("aria-label",t.search);
  $("tabs").innerHTML=["",...new Set(FILES.map(f=>f.game))].map(g=>`<button data-g="${esc(g)}" aria-pressed="${g===game}">${esc(g||t.all)}</button>`).join("");
  $("vids").innerHTML=VIDEOS.map(v=>`<iframe src="https://www.youtube.com/embed/${esc(v)}" title="video" allowfullscreen></iframe>`).join("")||`<p>${t.empty}</p>`;
- $("imgs").innerHTML=SHOTS.map(s=>`<img src="${esc(s)}" alt="screenshot" loading="lazy">`).join("")||`<p>${t.empty}</p>`;
+ slides(t.empty); legal();
  $("count").textContent=FILES.length+" "+t.files;
  $("games").textContent=new Set(FILES.map(f=>f.game)).size+(lang==="bn"?"টি গেম":" games");
  list();
@@ -298,13 +337,14 @@ async function load(){
  try{const d=LIVE?await (await fetch(FB.db+"/site.json")).json():JSON.parse(localStorage.getItem("pcd"));
   if(d&&!d.error)apply(d)}catch(e){}
 }
-async function save(){
+async function save(done="সেভ হয়েছে ✓"){
+ toast("সেভ হচ্ছে...");
  const d=JSON.parse(JSON.stringify(data()));
  try{
   if(LIVE){const r=await fetch(FB.db+"/site.json?auth="+await auth.currentUser.getIdToken(),{method:"PUT",body:JSON.stringify(d)});if(!r.ok)throw 0}
   else localStorage.setItem("pcd",JSON.stringify(d));
-  apply(d); panel("সেভ হয়েছে ✓");
- }catch(e){panel("সেভ হয়নি। পেজ রিলোড করে আবার লগইন করুন।")}
+  apply(d); panel(done); toast(done);
+ }catch(e){toast("সেভ হয়নি ✗",true); panel("সেভ হয়নি। পেজ রিলোড করে আবার লগইন করুন।")}
 }
 const A=$("adm"), lines=id=>$(id).value.split("\n").map(x=>x.trim()).filter(Boolean);
 function panel(msg=""){
@@ -320,7 +360,7 @@ function panel(msg=""){
  ${FILES.map((x,i)=>`<div class="item"><span>${esc(x.game)}: ${esc(x.name)}</span><button data-e="${i}">এডিট</button><button data-d="${i}">মুছুন</button></div>`).join("")}
  <h4>ব্যানারের ছবি (পাওয়া গেছে ${own.length}টি)</h4><select id="md" style="width:100%;padding:10px"><option value="auto">নিজের ছবি: 1.png থেকে 6.png</option><option value="default" ${mode==="default"?"selected":""}>ডিফল্ট ছবি</option></select>
  <h4>YouTube লিংক (প্রতি লাইনে একটি)</h4><textarea id="vd">${esc(VIDEOS.join("\n"))}</textarea>
- <h4>স্ক্রিনশটের লিংক</h4><textarea id="sh">${esc(SHOTS.join("\n"))}</textarea>
+ <h4>স্ক্রিনশটের লিংক (Google Drive)</h4><div id="shl">${(SHOTS.length?SHOTS:[""]).map(shotRow).join("")}</div><button class="btn" data-a>+ আরও যোগ করুন</button>
  ${Object.keys(SOCIAL).map(k=>inp("s_"+k,k+" লিংক",SOCIAL[k])).join("")}
  <h4>ব্যাকগ্রাউন্ড গানের YouTube লিংক</h4>${inp("mu","YouTube লিংক",MUSIC)}
  <button class="btn main" data-s>বাকি সব সেভ করুন</button>
@@ -329,12 +369,15 @@ function panel(msg=""){
 A.onsubmit=async e=>{
  e.preventDefault();
  const f={game:$("g").value.trim(),name:$("nm").value.trim(),ver:$("vr").value,size:$("sz").value,url:$("ur").value.trim()};
+ const done=edit<0?"ফাইল যোগ হয়েছে ✓":"ফাইল আপডেট হয়েছে ✓";
  if(edit<0)FILES.unshift(f);else FILES[edit]=f;
- edit=-1;save();
+ edit=-1;save(done);
 };
 A.onclick=e=>{
  const d=e.target.dataset;
  if("v" in d){showVisits();return}
+ if("a" in d){$("shl").insertAdjacentHTML("beforeend",shotRow(""));$("shl").lastElementChild.querySelector("input").focus();toast("নতুন বক্স যোগ হয়েছে");return}
+ if("r" in d){e.target.parentElement.remove();toast("বক্স সরানো হয়েছে। স্থায়ী করতে সেভ করুন");return}
  if("g" in d){
   if(!G){panel("একটু পরে আবার চাপুন।");return}
   G.signInWithPopup(auth,new G.GoogleAuthProvider()).catch(e=>panel("সাইন ইন হয়নি। এরর কোড: "+esc(e.code||e.message)));
@@ -342,10 +385,10 @@ A.onclick=e=>{
  if("x" in d){A.close()}
  if(d.e){edit=+d.e;panel();A.scrollTop=0}
  if(d.d&&e.target.textContent==="মুছুন"){e.target.textContent="নিশ্চিত?"}
- else if(d.d){FILES.splice(+d.d,1);edit=-1;save()}
+ else if(d.d){FILES.splice(+d.d,1);edit=-1;save("ফাইল মুছে ফেলা হয়েছে ✓")}
  if("s" in d){
   VIDEOS.splice(0,Infinity,...lines("vd").map(v=>(v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)||[0,v])[1]));
-  SHOTS.splice(0,Infinity,...lines("sh"));
+  SHOTS.splice(0,Infinity,...[...A.querySelectorAll(".sh")].map(x=>x.value.trim()).filter(Boolean));
   for(const k in SOCIAL)SOCIAL[k]=$("s_"+k).value.trim();
   MUSIC=$("mu").value.trim(); mode=$("md").value;
   save();
